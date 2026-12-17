@@ -1,6 +1,6 @@
 {
   "name": "marathon",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Работа над задачей до лимита токенов или процентов, с продолжением после сброса 5-часового окна",
   "license": "MIT",
   "types": "./types/index.d.ts"

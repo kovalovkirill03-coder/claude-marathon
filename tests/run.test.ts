@@ -9,7 +9,7 @@ const iso = (ms: number) => new Date(ms).toISOString()
 function world(on: On) {
   const w = {
     clock: mock.clock(on, { now: T0 }),
-    five: 10, week: 2, reset: T0 + HOUR, usageText: '', tools: 1,
+    five: 10, week: 2, reset: T0 + HOUR, usageText: '', tools: 1, isWindowsNpm: false, hasRates: true,
     prompts: [] as string[], aborts: 0,
   }
   on('command.register', () => ({ value: { command: 'marathon' } }))
@@ -17,15 +17,18 @@ function world(on: On) {
   on('session.usage', () => ({
     value: {
       startedAt: T0, context: {} as never,
-      rateLimits: [
+      rateLimits: !w.hasRates ? [] : [
         { kind: 'five_hour', percentUsed: w.five, resetsAt: iso(w.reset) },
         { kind: 'seven_day', percentUsed: w.week, resetsAt: iso(T0 + 100 * HOUR) },
       ],
     },
   }))
-  on('process.run', () => ({
-    value: { exitCode: 0, stdout: w.usageText, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
-  }))
+  on('process.run', (_, e) => {
+    if (w.isWindowsNpm && e.argv[0] !== 'cmd') throw new Error('ENOENT')
+    return {
+      value: { exitCode: 0, stdout: w.usageText, stderr: '', isStdoutTruncated: false, isStderrTruncated: false },
+    }
+  })
   on('ui.status', () => ({ value: undefined }))
   on('ui.toast', () => ({ value: undefined }))
   on('ui.notify', () => ({ value: { isSent: false, reason: 'no-surface' } }) as never)
@@ -137,4 +140,22 @@ test('stop ends it', async ($, on) => {
   await turn($, '1')
   await settle(w)
   expect(w.prompts.length).toBe(1)
+})
+
+test('Windows with an npm install: percentages come through cmd, CRLF included', async ($, on) => {
+  const w = world(on)
+  w.isWindowsNpm = true
+  w.hasRates = false
+  w.usageText = 'Current session: 14% used\r\nCurrent week (all models): 2% used\r\n'
+  const answer = await start($, w, '5h:70% x')
+  expect(answer.text).toContain('5ч 14%/70%')
+  expect(w.prompts.length).toBe(1)
+})
+
+test('no percentages anywhere: a percent run is refused', async ($, on) => {
+  const w = world(on)
+  w.hasRates = false
+  const answer = await start($, w, '5h:70% x')
+  expect(answer.text).toContain('Не удалось узнать')
+  expect(w.prompts.length).toBe(0)
 })

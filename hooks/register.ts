@@ -29,16 +29,21 @@ async function readings($: EngineInterface): Promise<Readings> {
   return { five: live.five ?? parsed.five, week: live.week ?? parsed.week }
 }
 
+const USAGE = ['claude', '-p', '/usage', '--no-session-persistence', '--settings', '{"disableAllHooks":true}']
+// On Windows an npm install is `claude.cmd`, which only a shell can start. Elsewhere there is no `cmd`, and the try fails at once.
+const USAGE_COMMANDS = [USAGE, ['cmd', '/d', '/c', ...USAGE]]
+
 // `claude -p /usage` makes no model request, so it is free to ask.
 async function askUsage($: EngineInterface): Promise<Readings> {
-  try {
-    const { stdout } = await $.process.run(
-      ['claude', '-p', '/usage', '--no-session-persistence', '--settings', '{"disableAllHooks": true}'],
-      { env: { CLAUDE_LIMIT_CHILD: '1' }, stdin: '', timeoutMs: MINUTE },
-    )
-    parsed = parseUsage(stdout)
-  } catch {
-    parsed = {}
+  parsed = {}
+  for (const argv of USAGE_COMMANDS) {
+    try {
+      const { stdout } = await $.process.run(argv, { env: { CLAUDE_LIMIT_CHILD: '1' }, stdin: '', timeoutMs: MINUTE })
+      const found = parseUsage(stdout)
+      if (found.five || found.week) return (parsed = found)
+    } catch {
+      // Not startable this way: the next one.
+    }
   }
   return parsed
 }
