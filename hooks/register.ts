@@ -84,6 +84,9 @@ function push($: EngineInterface, text: string) {
     .catch(() => pause($, 'не удалось отправить продолжение'))
 }
 
+const NO_QUESTIONS =
+  'The user may be away: do not ask them questions, in a dialog or in text. Decide yourself, choosing the safest sensible option, and list the debatable decisions in your final summary. Skip any step that needs the user\'s approval and list it there too.'
+
 async function continuation($: EngineInterface, run: Run, isAfterBreak: boolean) {
   return [
     isAfterBreak
@@ -92,6 +95,7 @@ async function continuation($: EngineInterface, run: Run, isAfterBreak: boolean)
     usageForModel(await readings($), run),
     `<task>\n${run.task}\n</task>`,
     'Take the next most valuable step towards this task. If it looks complete, check it for real: run it, test edge cases, review the code, fix what you find. Stay within the task: add no unrequested features, and take no step that needs the user\'s approval. If nothing useful is left or you are blocked, say so briefly without calling tools.',
+    NO_QUESTIONS,
   ]
     .filter(Boolean)
     .join('\n\n')
@@ -209,7 +213,7 @@ export const register: Register = on => {
     }
 
     $.ui.status(statusText(fresh, now))
-    const text = `Marathon mode: the user wants you to keep working on this task until the budget they set is used up. After each turn you will be asked to go on.\n\n${usageForModel(now, fresh)}\n\n<task>\n${task}\n</task>`
+    const text = `Marathon mode: the user wants you to keep working on this task until the budget they set is used up. After each turn you will be asked to go on.\n\n${usageForModel(now, fresh)}\n\n${NO_QUESTIONS}\n\n<task>\n${task}\n</task>`
     await begin($, e.origin, text)
     return { text: `Марафон начат: ${statusText(fresh, now)}` }
   })
@@ -271,7 +275,7 @@ export const register: Register = on => {
       if (mainTurn !== undefined && response.toolUses.length > 0) {
         void $.prompt
           .submit({
-            text: 'Marathon mode: the budget is nearly used up. Leave the work in a working state now and finish with a short summary: what is done, what is left.',
+            text: 'Marathon mode: the budget is nearly used up. Leave the work in a working state now and finish with a short summary: what is done, what is left, which decisions were debatable.',
             wait: false,
           })
           .catch(() => {})
