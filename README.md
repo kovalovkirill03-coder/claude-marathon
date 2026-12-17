@@ -34,3 +34,7 @@ claude plugin install marathon --marketplace kovalovkirill03-coder/claude-marath
 - Останавливается раньше, если три хода подряд прошли без единого действия. Esc ставит на паузу.
 
 Проверка: `claude plugin test .`
+
+## Лицензия
+
+[MIT](LICENSE)
